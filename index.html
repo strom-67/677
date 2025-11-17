@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <title>Labyrint Spelet</title>
+    <style>
+        body {
+            background: #111;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+        canvas {
+            background: #000;
+            display: block;
+            margin: 20px auto;
+            border: 3px solid #444;
+        }
+        h1 {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>🧩 Labyrint Spelet</h1>
+<p>Styr med W A S D. Hitta den gröna rutan!</p>
+<p>Level: <span id="level">1</span></p>
+
+<canvas id="maze"></canvas>
+
+<script>
+// --------------------------
+// SETTINGS
+// --------------------------
+let level = 1;
+let cellSize = 20;   // storleken på rutor
+let player;
+let exit;
+let maze;
+let cols, rows;
+
+const canvas = document.getElementById("maze");
+const ctx = canvas.getContext("2d");
+const levelText = document.getElementById("level");
+
+// --------------------------
+// GEN LABYRINT (DFS algorithm)
+// --------------------------
+function generateMaze(w, h) {
+    const grid = [];
+    const visited = [];
+
+    for (let y = 0; y < h; y++) {
+        grid[y] = [];
+        visited[y] = [];
+        for (let x = 0; x < w; x++) {
+            grid[y][x] = 1; // 1 = vägg
+            visited[y][x] = false;
+        }
+    }
+
+    function carve(x, y) {
+        const dirs = [
+            [0, -1], // upp
+            [1, 0],  // höger
+            [0, 1],  // ner
+            [-1, 0]  // vänster
+        ];
+
+        visited[y][x] = true;
+        grid[y][x] = 0;
+
+        // slumpa riktningar
+        dirs.sort(() => Math.random() - 0.5);
+
+        for (const [dx, dy] of dirs) {
+            const nx = x + dx * 2;
+            const ny = y + dy * 2;
+
+            if (ny >= 0 && ny < h && nx >= 0 && nx < w && !visited[ny][nx]) {
+                grid[y + dy][x + dx] = 0;
+                carve(nx, ny);
+            }
+        }
+    }
+
+    carve(1, 1);
+    return grid;
+}
+
+// --------------------------
+// STARTA LEVEL
+// --------------------------
+function startLevel() {
+    levelText.textContent = level;
+
+    // varje level blir större
+    cols = 15 + level * 2;
+    rows = 15 + level * 2;
+
+    // canvas storlek
+    canvas.width = cols * cellSize;
+    canvas.height = rows * cellSize;
+
+    maze = generateMaze(cols, rows);
+
+    player = { x: 1, y: 1 };
+    exit = { x: cols - 2, y: rows - 2 };
+
+    maze[player.y][player.x] = 0;
+    maze[exit.y][exit.x] = 0;
+
+    drawMaze();
+}
+
+// --------------------------
+// RITA
+// --------------------------
+function drawMaze() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            if (maze[y][x] === 1) {
+                ctx.fillStyle = "#333";
+                ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+            }
+        }
+    }
+
+    // EXIT
+    ctx.fillStyle = "lime";
+    ctx.fillRect(exit.x * cellSize, exit.y * cellSize, cellSize, cellSize);
+
+    // PLAYER
+    ctx.fillStyle = "cyan";
+    ctx.fillRect(player.x * cellSize, player.y * cellSize, cellSize, cellSize);
+}
+
+// --------------------------
+// MOVE PLAYER
+// --------------------------
+function move(dx, dy) {
+    const nx = player.x + dx;
+    const ny = player.y + dy;
+
+    // stoppa om vägg
+    if (maze[ny][nx] === 1) return;
+
+    player.x = nx;
+    player.y = ny;
+
+    // check win
+    if (player.x === exit.x && player.y === exit.y) {
+        level++;
+        startLevel();
+        return;
+    }
+
+    drawMaze();
+}
+
+// --------------------------
+// KEYBOARD
+// --------------------------
+document.addEventListener("keydown", (e) => {
+    if (e.key === "w" || e.key === "W") move(0, -1);
+    if (e.key === "s" || e.key === "S") move(0, 1);
+    if (e.key === "a" || e.key === "A") move(-1, 0);
+    if (e.key === "d" || e.key === "D") move(1, 0);
+});
+
+// start game
+startLevel();
+</script>
+
+</body>
+</html>
